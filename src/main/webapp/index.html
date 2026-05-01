@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>TicketFlow — Multi-Threaded Booking System</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet"/>
+<style>
+/* ── Reset & Vars ─────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --white:#ffffff;
+  --off:#fafaf9;
+  --border:#e8e4de;
+  --border-2:#d4cfc7;
+  --ink:#1a1713;
+  --ink-2:#4a4540;
+  --ink-3:#8a837a;
+  --accent:#c9501e;
+  --accent-2:#e8693a;
+  --accent-soft:#fdf0eb;
+  --green:#1d7a4f;
+  --green-soft:#eaf5ef;
+  --red:#c0392b;
+  --red-soft:#fdecea;
+  --gold:#b88a00;
+  --gold-soft:#fdf8ec;
+  --shadow-sm:0 1px 3px rgba(0,0,0,.06),0 1px 2px rgba(0,0,0,.04);
+  --shadow-md:0 4px 16px rgba(0,0,0,.08),0 2px 6px rgba(0,0,0,.05);
+  --shadow-lg:0 12px 40px rgba(0,0,0,.1),0 4px 12px rgba(0,0,0,.06);
+  --r:10px;
+  --r-sm:6px;
+}
+
+html{scroll-behavior:smooth}
+body{font-family:'DM Sans',sans-serif;background:var(--off);color:var(--ink);min-height:100vh;font-size:15px;line-height:1.6}
+
+/* ── Scrollbar ───────────────────────────────────────────────── */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--off)}
+::-webkit-scrollbar-thumb{background:var(--border-2);border-radius:3px}
+
+/* ── Header ──────────────────────────────────────────────────── */
+header{
+  background:var(--white);
+  border-bottom:1.5px solid var(--border);
+  position:sticky;top:0;z-index:100;
+  box-shadow:var(--shadow-sm);
+}
+.header-inner{
+  max-width:1200px;margin:0 auto;padding:0 2rem;
+  display:flex;align-items:center;justify-content:space-between;
+  height:68px;
+}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none}
+.logo-mark{
+  width:36px;height:36px;background:var(--accent);border-radius:8px;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.logo-mark svg{width:20px;height:20px;fill:white}
+.logo-text{font-family:'DM Serif Display',serif;font-size:1.35rem;color:var(--ink);letter-spacing:-.02em}
+.logo-text span{color:var(--accent)}
+.header-badge{
+  font-size:.72rem;font-weight:500;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--ink-3);background:var(--off);border:1px solid var(--border);
+  border-radius:20px;padding:4px 12px;
+}
+
+/* ── Layout ──────────────────────────────────────────────────── */
+main{max-width:1200px;margin:0 auto;padding:2.5rem 2rem 4rem}
+
+/* ── Hero ────────────────────────────────────────────────────── */
+.hero{
+  background:var(--white);border:1.5px solid var(--border);
+  border-radius:var(--r);padding:2.5rem 3rem;margin-bottom:2rem;
+  box-shadow:var(--shadow-sm);
+  display:grid;grid-template-columns:1fr auto;align-items:center;gap:2rem;
+}
+.hero-title{
+  font-family:'DM Serif Display',serif;font-size:2.1rem;
+  color:var(--ink);letter-spacing:-.03em;line-height:1.2;margin-bottom:.5rem;
+}
+.hero-title em{color:var(--accent);font-style:italic}
+.hero-sub{color:var(--ink-3);font-size:.92rem;max-width:480px}
+.hero-stats{
+  display:flex;gap:1.5rem;flex-shrink:0;
+}
+.stat-box{
+  background:var(--off);border:1.5px solid var(--border);border-radius:var(--r);
+  padding:1rem 1.4rem;text-align:center;min-width:90px;
+}
+.stat-num{font-family:'DM Serif Display',serif;font-size:1.8rem;color:var(--ink);line-height:1}
+.stat-label{font-size:.7rem;color:var(--ink-3);text-transform:uppercase;letter-spacing:.07em;margin-top:4px}
+
+/* ── Tabs ────────────────────────────────────────────────────── */
+.tabs{
+  display:flex;gap:4px;background:var(--white);
+  border:1.5px solid var(--border);border-radius:var(--r);
+  padding:5px;margin-bottom:2rem;box-shadow:var(--shadow-sm);
+  overflow-x:auto;
+}
+.tab{
+  flex:1;min-width:120px;padding:.6rem 1rem;border:none;background:transparent;
+  border-radius:7px;cursor:pointer;font-size:.84rem;font-weight:500;
+  color:var(--ink-2);transition:all .18s ease;white-space:nowrap;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  font-family:'DM Sans',sans-serif;
+}
+.tab:hover{background:var(--off);color:var(--ink)}
+.tab.active{background:var(--accent);color:white;box-shadow:0 2px 8px rgba(201,80,30,.3)}
+.tab svg{width:15px;height:15px;opacity:.8}
+
+/* ── Panel ───────────────────────────────────────────────────── */
+.panel{display:none}
+.panel.active{display:block}
+
+/* ── Section heading ─────────────────────────────────────────── */
+.section-head{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:1.25rem;
+}
+.section-title{
+  font-family:'DM Serif Display',serif;font-size:1.25rem;color:var(--ink);letter-spacing:-.02em;
+}
+.section-count{
+  font-size:.78rem;color:var(--ink-3);background:var(--off);
+  border:1px solid var(--border);border-radius:20px;padding:3px 10px;
+}
+
+/* ── Event grid ──────────────────────────────────────────────── */
+.event-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:1.25rem;
+}
+.event-card{
+  background:var(--white);border:1.5px solid var(--border);border-radius:var(--r);
+  padding:1.5rem;transition:all .22s ease;cursor:pointer;position:relative;
+  box-shadow:var(--shadow-sm);
+}
+.event-card:hover{border-color:var(--accent);box-shadow:var(--shadow-md);transform:translateY(-2px)}
+.event-cat{
+  font-size:.7rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
+  padding:3px 9px;border-radius:20px;display:inline-block;margin-bottom:.75rem;
+}
+.cat-Concert{background:#f0ebff;color:#6b21a8}
+.cat-Cricket{background:#e0f5e9;color:#166534}
+.cat-Movie{background:#fef3c7;color:#92400e}
+.cat-Comedy{background:#fce7f3;color:#9d174d}
+.cat-Tech{background:#e0f2fe;color:#075985}
+.cat-Tech\ Conference{background:#e0f2fe;color:#075985}
+.event-name{
+  font-family:'DM Serif Display',serif;font-size:1.08rem;color:var(--ink);
+  line-height:1.3;margin-bottom:.5rem;
+}
+.event-meta{display:flex;flex-direction:column;gap:4px;margin-bottom:1rem}
+.event-meta-row{display:flex;align-items:center;gap:6px;font-size:.82rem;color:var(--ink-3)}
+.event-meta-row svg{width:13px;height:13px;flex-shrink:0;opacity:.6}
+.event-footer{
+  display:flex;align-items:center;justify-content:space-between;
+  border-top:1px solid var(--border);padding-top:.9rem;margin-top:.9rem;
+}
+.event-price{
+  font-family:'DM Serif Display',serif;font-size:1.2rem;color:var(--ink);
+}
+.event-price span{font-size:.75rem;font-family:'DM Sans',sans-serif;color:var(--ink-3);font-weight:400}
+.seats-bar{display:flex;flex-direction:column;gap:4px;flex:1;max-width:130px}
+.seats-text{font-size:.73rem;color:var(--ink-3);display:flex;justify-content:space-between}
+.seats-track{background:var(--border);border-radius:3px;height:4px;overflow:hidden}
+.seats-fill{height:100%;border-radius:3px;background:var(--green);transition:width .5s ease}
+.seats-fill.low{background:var(--accent)}
+.seats-fill.critical{background:var(--red)}
+.book-btn{
+  background:var(--accent);color:white;border:none;border-radius:var(--r-sm);
+  padding:.45rem 1rem;font-size:.82rem;font-weight:600;cursor:pointer;
+  transition:all .18s;font-family:'DM Sans',sans-serif;
+}
+.book-btn:hover{background:var(--accent-2);transform:translateY(-1px)}
+.sold-badge{
+  font-size:.75rem;background:var(--border);color:var(--ink-3);
+  padding:4px 10px;border-radius:20px;font-weight:500;
+}
+
+/* ── Forms ───────────────────────────────────────────────────── */
+.form-card{
+  background:var(--white);border:1.5px solid var(--border);
+  border-radius:var(--r);padding:2rem;box-shadow:var(--shadow-sm);
+  max-width:560px;
+}
+.form-row{margin-bottom:1.25rem}
+label{
+  display:block;font-size:.82rem;font-weight:600;color:var(--ink-2);
+  margin-bottom:.4rem;letter-spacing:.01em;
+}
+input,select{
+  width:100%;border:1.5px solid var(--border);border-radius:var(--r-sm);
+  padding:.65rem .9rem;font-size:.92rem;color:var(--ink);background:var(--white);
+  font-family:'DM Sans',sans-serif;outline:none;transition:border-color .18s;
+  appearance:none;-webkit-appearance:none;
+}
+input:focus,select:focus{border-color:var(--accent)}
+.select-wrap{position:relative}
+.select-wrap::after{
+  content:'▾';position:absolute;right:.9rem;top:50%;transform:translateY(-50%);
+  color:var(--ink-3);pointer-events:none;font-size:.85rem;
+}
+.form-hint{font-size:.78rem;color:var(--ink-3);margin-top:.3rem}
+.btn-primary{
+  background:var(--accent);color:white;border:none;border-radius:var(--r-sm);
+  padding:.7rem 1.8rem;font-size:.92rem;font-weight:600;cursor:pointer;
+  transition:all .18s;font-family:'DM Sans',sans-serif;
+}
+.btn-primary:hover{background:var(--accent-2);box-shadow:0 4px 12px rgba(201,80,30,.25)}
+.btn-secondary{
+  background:var(--off);color:var(--ink-2);border:1.5px solid var(--border);
+  border-radius:var(--r-sm);padding:.65rem 1.4rem;font-size:.88rem;
+  font-weight:500;cursor:pointer;transition:all .18s;font-family:'DM Sans',sans-serif;
+}
+.btn-secondary:hover{border-color:var(--ink-3);background:var(--white)}
+.btn-danger{
+  background:var(--red-soft);color:var(--red);border:1.5px solid #f5c6c2;
+  border-radius:var(--r-sm);padding:.65rem 1.4rem;font-size:.88rem;
+  font-weight:600;cursor:pointer;transition:all .18s;font-family:'DM Sans',sans-serif;
+}
+.btn-danger:hover{background:#fad5d2}
+
+/* ── Toast ───────────────────────────────────────────────────── */
+#toast-container{
+  position:fixed;top:20px;right:20px;z-index:999;
+  display:flex;flex-direction:column;gap:10px;pointer-events:none;
+}
+.toast{
+  background:var(--white);border:1.5px solid var(--border);border-radius:var(--r);
+  padding:1rem 1.25rem;font-size:.86rem;box-shadow:var(--shadow-lg);
+  max-width:340px;pointer-events:all;
+  animation:slideIn .25s ease;display:flex;align-items:flex-start;gap:10px;
+}
+.toast.toast-success{border-left:4px solid var(--green)}
+.toast.toast-error{border-left:4px solid var(--red)}
+.toast.toast-info{border-left:4px solid var(--gold)}
+.toast-icon{font-size:1rem;flex-shrink:0;margin-top:1px}
+.toast-title{font-weight:600;color:var(--ink);margin-bottom:2px;font-size:.88rem}
+.toast-msg{color:var(--ink-2)}
+@keyframes slideIn{from{transform:translateX(20px);opacity:0}to{transform:none;opacity:1}}
+
+/* ── Booking list ─────────────────────────────────────────────── */
+.booking-list{display:flex;flex-direction:column;gap:.75rem}
+.booking-row{
+  background:var(--white);border:1.5px solid var(--border);border-radius:var(--r);
+  padding:1.25rem 1.5rem;display:grid;grid-template-columns:1fr 1fr 1fr auto;
+  align-items:center;gap:1.5rem;box-shadow:var(--shadow-sm);transition:border-color .18s;
+}
+.booking-row:hover{border-color:var(--border-2)}
+.bk-id{font-family:'DM Serif Display',serif;font-size:1rem;color:var(--ink)}
+.bk-event{font-size:.88rem;color:var(--ink);font-weight:500;margin-bottom:2px}
+.bk-user{font-size:.78rem;color:var(--ink-3)}
+.bk-meta{font-size:.82rem;color:var(--ink-2)}
+.bk-amount{font-family:'DM Serif Display',serif;font-size:1rem;color:var(--ink)}
+.bk-amount span{font-size:.72rem;font-family:'DM Sans',sans-serif;color:var(--ink-3);font-weight:400}
+.badge{
+  font-size:.7rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+  padding:3px 9px;border-radius:20px;
+}
+.badge-confirmed{background:var(--green-soft);color:var(--green)}
+.badge-cancelled{background:var(--red-soft);color:var(--red)}
+
+/* ── Simulation ───────────────────────────────────────────────── */
+.sim-card{
+  background:var(--white);border:1.5px solid var(--border);
+  border-radius:var(--r);padding:2rem;box-shadow:var(--shadow-sm);
+}
+.sim-log{
+  background:var(--ink);color:#e2ddd7;border-radius:var(--r-sm);
+  padding:1.25rem 1.5rem;font-family:'Courier New',monospace;font-size:.82rem;
+  min-height:280px;max-height:380px;overflow-y:auto;margin-top:1.25rem;
+  line-height:1.7;
+}
+.log-success{color:#86efac}
+.log-fail{color:#fca5a5}
+.log-info{color:#93c5fd}
+.log-warn{color:#fde68a}
+.sim-grid{
+  display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;margin-top:1.25rem;
+}
+.sim-stat{
+  background:var(--off);border:1.5px solid var(--border);border-radius:var(--r);
+  padding:1rem;text-align:center;
+}
+.sim-num{font-family:'DM Serif Display',serif;font-size:1.6rem;color:var(--ink)}
+.sim-num.green{color:var(--green)}
+.sim-num.red{color:var(--red)}
+.sim-label{font-size:.74rem;color:var(--ink-3);text-transform:uppercase;letter-spacing:.07em}
+.progress-bar{
+  background:var(--border);border-radius:4px;height:6px;overflow:hidden;
+  margin:.5rem 0;
+}
+.progress-fill{
+  height:100%;background:var(--accent);border-radius:4px;
+  transition:width .6s cubic-bezier(.4,0,.2,1);width:0%;
+}
+
+/* ── Confirmation modal ──────────────────────────────────────── */
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.35);backdrop-filter:blur(3px);
+  z-index:200;display:flex;align-items:center;justify-content:center;
+  opacity:0;pointer-events:none;transition:opacity .22s;
+}
+.modal-overlay.open{opacity:1;pointer-events:all}
+.modal{
+  background:var(--white);border:1.5px solid var(--border);border-radius:var(--r);
+  padding:2rem 2.25rem;max-width:480px;width:90%;box-shadow:var(--shadow-lg);
+  transform:translateY(12px);transition:transform .22s;
+}
+.modal-overlay.open .modal{transform:none}
+.modal-head{
+  font-family:'DM Serif Display',serif;font-size:1.3rem;color:var(--ink);
+  margin-bottom:1.25rem;display:flex;align-items:center;gap:.6rem;
+}
+.modal-body{font-size:.9rem;color:var(--ink-2);line-height:1.7}
+.modal-detail{
+  background:var(--off);border:1px solid var(--border);border-radius:var(--r-sm);
+  padding:1rem 1.25rem;margin:1rem 0;font-size:.85rem;
+}
+.modal-detail-row{
+  display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);
+}
+.modal-detail-row:last-child{border-bottom:none}
+.modal-detail-row .key{color:var(--ink-3);font-size:.8rem}
+.modal-detail-row .val{color:var(--ink);font-weight:500;text-align:right}
+.modal-footer{display:flex;gap:.75rem;justify-content:flex-end;margin-top:1.5rem}
+
+/* ── Empty state ─────────────────────────────────────────────── */
+.empty{
+  background:var(--white);border:1.5px dashed var(--border);border-radius:var(--r);
+  padding:3rem;text-align:center;color:var(--ink-3);
+}
+.empty-icon{font-size:2.5rem;margin-bottom:.75rem;opacity:.5}
+
+/* ── Responsive ──────────────────────────────────────────────── */
+@media(max-width:768px){
+  .hero{grid-template-columns:1fr}
+  .hero-stats{justify-content:flex-start}
+  .booking-row{grid-template-columns:1fr 1fr;gap:.75rem}
+  .sim-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:520px){
+  main{padding:1.5rem 1rem 3rem}
+  .hero{padding:1.5rem}
+  .hero-title{font-size:1.5rem}
+  .tabs{flex-wrap:wrap}
+  .booking-row{grid-template-columns:1fr}
+  .sim-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="header-inner">
+    <a href="#" class="logo">
+      <span class="logo-mark">
+        <svg viewBox="0 0 24 24" ><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      </span>
+      <span class="logo-text">Ticket<span>Flow</span></span>
+    </a>
+    <span class="header-badge">Multi-Threaded Demo</span>
+  </div>
+</header>
+
+<!-- Toast container -->
+<div id="toast-container"></div>
+
+<!-- Confirmation modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-head">
+      <span>🎟</span>
+      <span id="modal-title">Confirm Booking</span>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-footer" id="modal-footer"></div>
+  </div>
+</div>
+
+<main>
+  <!-- Hero -->
+  <div class="hero">
+    <div>
+      <div class="hero-title">Online Ticket Booking<br><em>with Concurrency</em></div>
+      <div class="hero-sub">A Core Java project showcasing multithreading, synchronization, custom exceptions, and Java Collections Framework. Prevents overbooking via per-event locks.</div>
+    </div>
+    <div class="hero-stats">
+      <div class="stat-box">
+        <div class="stat-num" id="stat-events">5</div>
+        <div class="stat-label">Events</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="stat-users">10</div>
+        <div class="stat-label">Users</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num" id="stat-bookings">0</div>
+        <div class="stat-label">Bookings</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('events',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      Events
+    </button>
+    <button class="tab" onclick="switchTab('book',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+      Book Tickets
+    </button>
+    <button class="tab" onclick="switchTab('cancel',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+      Cancel
+    </button>
+    <button class="tab" onclick="switchTab('bookings',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+      My Bookings
+    </button>
+    <button class="tab" onclick="switchTab('sim',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+      Simulation
+    </button>
+  </div>
+
+  <!-- Events panel -->
+  <div class="panel active" id="panel-events">
+    <div class="section-head">
+      <div class="section-title">Available Events</div>
+      <span class="section-count" id="event-count">5 events</span>
+    </div>
+    <div class="event-grid" id="event-grid"></div>
+  </div>
+
+  <!-- Book panel -->
+  <div class="panel" id="panel-book">
+    <div class="section-head">
+      <div class="section-title">Book Tickets</div>
+    </div>
+    <div class="form-card">
+      <div class="form-row">
+        <label for="book-user">Select User</label>
+        <div class="select-wrap">
+          <select id="book-user"></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <label for="book-event">Select Event</label>
+        <div class="select-wrap">
+          <select id="book-event"></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <label for="book-count">Number of Tickets</label>
+        <input type="number" id="book-count" min="1" max="10" value="1" placeholder="1–10"/>
+        <div class="form-hint">Maximum 10 tickets per booking.</div>
+      </div>
+      <div style="display:flex;gap:.75rem;margin-top:.5rem">
+        <button class="btn-primary" onclick="bookTickets()">Book Tickets</button>
+        <button class="btn-secondary" onclick="switchTab('events',document.querySelector('.tab'))">View Events</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cancel panel -->
+  <div class="panel" id="panel-cancel">
+    <div class="section-head">
+      <div class="section-title">Cancel a Booking</div>
+    </div>
+    <div class="form-card">
+      <div class="form-row">
+        <label for="cancel-id">Booking ID</label>
+        <input type="text" id="cancel-id" placeholder="e.g. BKG-1001"/>
+        <div class="form-hint">Enter the booking ID you received during checkout.</div>
+      </div>
+      <div style="display:flex;gap:.75rem;margin-top:.5rem">
+        <button class="btn-danger" onclick="cancelBooking()">Cancel Booking</button>
+        <button class="btn-secondary" onclick="prefillCancel()">Pick from My Bookings</button>
+      </div>
+    </div>
+    <div id="cancel-result" style="margin-top:1.5rem"></div>
+  </div>
+
+  <!-- My Bookings panel -->
+  <div class="panel" id="panel-bookings">
+    <div class="section-head">
+      <div class="section-title">Bookings</div>
+      <div style="display:flex;align-items:center;gap:.75rem">
+        <div class="select-wrap" style="width:180px">
+          <select id="filter-user" onchange="renderBookings()"></select>
+        </div>
+        <span class="section-count" id="booking-count">0 bookings</span>
+      </div>
+    </div>
+    <div id="booking-list"></div>
+  </div>
+
+  <!-- Simulation panel -->
+  <div class="panel" id="panel-sim">
+    <div class="section-head">
+      <div class="section-title">Concurrency Simulation</div>
+    </div>
+    <div class="sim-card">
+      <p style="color:var(--ink-2);font-size:.88rem;line-height:1.65;margin-bottom:1.25rem">
+        Simulates <strong>multiple users concurrently</strong> trying to book the same event with limited seats.
+        This demonstrates the Java backend's <strong>synchronized per-event locks</strong> preventing race conditions and overbooking.
+        Only the number of available seats will be successfully booked regardless of how many threads run simultaneously.
+      </p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;max-width:480px">
+        <div class="form-row" style="margin:0">
+          <label for="sim-event">Event</label>
+          <div class="select-wrap"><select id="sim-event"></select></div>
+        </div>
+        <div class="form-row" style="margin:0">
+          <label for="sim-threads">Concurrent Users</label>
+          <input type="number" id="sim-threads" min="2" max="10" value="10"/>
+        </div>
+      </div>
+      <div style="display:flex;gap:.75rem;margin-top:1.25rem">
+        <button class="btn-primary" onclick="runSimulation()">▶ Run Simulation</button>
+        <button class="btn-secondary" onclick="clearLog()">Clear Log</button>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="sim-progress"></div></div>
+      <div class="sim-log" id="sim-log">
+        <span class="log-info">// Simulation log will appear here...</span><br>
+        <span class="log-info">// Java Backend uses CountDownLatch to fire all threads simultaneously.</span><br>
+        <span class="log-info">// Synchronized per-event lock ensures no overbooking.</span>
+      </div>
+      <div class="sim-grid" id="sim-stats" style="display:none">
+        <div class="sim-stat">
+          <div class="sim-num" id="sim-total">0</div>
+          <div class="sim-label">Threads</div>
+        </div>
+        <div class="sim-stat">
+          <div class="sim-num green" id="sim-success">0</div>
+          <div class="sim-label">Succeeded</div>
+        </div>
+        <div class="sim-stat">
+          <div class="sim-num red" id="sim-fail">0</div>
+          <div class="sim-label">Failed (Race)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────
+const EVENTS = [
+  { id:'EVT001', name:'Coldplay: Music of the Spheres', venue:'Narendra Modi Stadium, Ahmedabad',
+    date:'22 Nov 2025, 07:00 PM', category:'Concert', price:4500, total:100, available:100 },
+  { id:'EVT002', name:'IPL Final 2025', venue:'Wankhede Stadium, Mumbai',
+    date:'25 May 2025, 07:30 PM', category:'Cricket', price:2500, total:80, available:80 },
+  { id:'EVT003', name:'Dune: Messiah — Premiere', venue:'PVR IMAX, Hyderabad',
+    date:'04 Jul 2025, 09:00 PM', category:'Movie', price:600, total:50, available:50 },
+  { id:'EVT004', name:"Stand-Up Night: Zakir Khan", venue:'JLN Indoor Stadium, Chennai',
+    date:'13 Sep 2025, 06:30 PM', category:'Comedy', price:1200, total:5, available:5 },
+  { id:'EVT005', name:'TechSummit India 2025', venue:'Hitex Exhibition Centre, Hyderabad',
+    date:'18 Oct 2025, 09:00 AM', category:'Tech Conference', price:999, total:200, available:200 },
+];
+
+const USERS = [
+  {id:'USR001',name:'Aarav Mehta',email:'aarav@email.com'},
+  {id:'USR002',name:'Priya Sharma',email:'priya@email.com'},
+  {id:'USR003',name:'Rohan Gupta',email:'rohan@email.com'},
+  {id:'USR004',name:'Sneha Iyer',email:'sneha@email.com'},
+  {id:'USR005',name:'Karan Nair',email:'karan@email.com'},
+  {id:'USR006',name:'Ananya Reddy',email:'ananya@email.com'},
+  {id:'USR007',name:'Vikram Singh',email:'vikram@email.com'},
+  {id:'USR008',name:'Meera Pillai',email:'meera@email.com'},
+  {id:'USR009',name:'Arjun Patel',email:'arjun@email.com'},
+  {id:'USR010',name:'Divya Krishnan',email:'divya@email.com'},
+];
+
+let bookings = [];
+let bookingCounter = 1001;
+
+// ── Init ──────────────────────────────────────────────────────────────
+(function init() {
+  renderEvents();
+  populateSelects();
+  updateStats();
+})();
+
+// ── Tab switching ─────────────────────────────────────────────────────
+function switchTab(name, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'bookings') renderBookings();
+  if (name === 'events') renderEvents();
+}
+
+// ── Populate selects ──────────────────────────────────────────────────
+function populateSelects() {
+  const userSel = document.getElementById('book-user');
+  const filterSel = document.getElementById('filter-user');
+  userSel.innerHTML = USERS.map(u => `<option value="${u.id}">${u.name} (${u.id})</option>`).join('');
+  filterSel.innerHTML = '<option value="ALL">All Users</option>' +
+    USERS.map(u => `<option value="${u.id}">${u.name}</option>`).join('');
+
+  refreshEventSelects();
+}
+
+function refreshEventSelects() {
+  const bookSel = document.getElementById('book-event');
+  const simSel  = document.getElementById('sim-event');
+  bookSel.innerHTML = EVENTS.map(e =>
+    `<option value="${e.id}" ${e.available === 0 ? 'disabled' : ''}>
+      ${e.name} — Rs.${e.price.toLocaleString()} (${e.available} left)
+    </option>`).join('');
+  simSel.innerHTML = EVENTS.map(e =>
+    `<option value="${e.id}">${e.name} (${e.available} seats left)</option>`).join('');
+}
+
+// ── Render events ─────────────────────────────────────────────────────
+function renderEvents() {
+  const grid = document.getElementById('event-grid');
+  document.getElementById('event-count').textContent = EVENTS.length + ' events';
+  grid.innerHTML = EVENTS.map(e => {
+    const pct = (e.available / e.total) * 100;
+    const fillClass = pct > 40 ? '' : pct > 15 ? 'low' : 'critical';
+    const catKey = e.category.replace(' ','\\\ ');
+    return `
+    <div class="event-card" onclick="openBookFromEvent('${e.id}')">
+      <div class="event-cat cat-${e.category.replace(' ','\\ ')}">${e.category}</div>
+      <div class="event-name">${e.name}</div>
+      <div class="event-meta">
+        <div class="event-meta-row">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          ${e.venue}
+        </div>
+        <div class="event-meta-row">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          ${e.date}
+        </div>
+        <div class="event-meta-row">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+          ${e.available} / ${e.total} seats available
+        </div>
+      </div>
+      <div class="event-footer">
+        <div>
+          <div class="event-price">₹${e.price.toLocaleString()} <span>/ ticket</span></div>
+          <div class="seats-bar" style="margin-top:6px">
+            <div class="seats-text"><span>Seats</span><span>${Math.round(pct)}%</span></div>
+            <div class="seats-track"><div class="seats-fill ${fillClass}" style="width:${pct}%"></div></div>
+          </div>
+        </div>
+        ${e.available > 0
+          ? `<button class="book-btn" onclick="event.stopPropagation();openBookFromEvent('${e.id}')">Book →</button>`
+          : `<span class="sold-badge">Sold Out</span>`
+        }
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openBookFromEvent(eventId) {
+  const tab = document.querySelectorAll('.tab')[1];
+  switchTab('book', tab);
+  document.getElementById('book-event').value = eventId;
+}
+
+// ── Book tickets ──────────────────────────────────────────────────────
+function bookTickets() {
+  const userId  = document.getElementById('book-user').value;
+  const eventId = document.getElementById('book-event').value;
+  const count   = parseInt(document.getElementById('book-count').value);
+
+  if (!userId) { showToast('error','Validation Error','Please select a user.'); return; }
+  if (!eventId){ showToast('error','Validation Error','Please select an event.'); return; }
+  if (isNaN(count) || count < 1 || count > 10) {
+    showToast('error','Validation Error','Ticket count must be between 1 and 10.');
+    return;
+  }
+
+  const event = EVENTS.find(e => e.id === eventId);
+  const user  = USERS.find(u => u.id === userId);
+
+  if (!event) { showToast('error','Invalid Event','Event not found — InvalidTicketIdException.'); return; }
+  if (!user)  { showToast('error','Invalid User','User not found — InvalidUserInputException.'); return; }
+
+  // Simulate per-event synchronization lock check
+  if (event.available < count) {
+    showToast('error','Insufficient Tickets',
+      `InsufficientTicketsException: Cannot book ${count} ticket(s). Only ${event.available} available.`);
+    return;
+  }
+
+  // Show confirmation modal
+  const total = count * event.price;
+  showModal(
+    '🎟 Confirm Booking',
+    `<p>Please review your booking details:</p>
+     <div class="modal-detail">
+       <div class="modal-detail-row"><span class="key">User</span><span class="val">${user.name} (${user.id})</span></div>
+       <div class="modal-detail-row"><span class="key">Event</span><span class="val">${event.name}</span></div>
+       <div class="modal-detail-row"><span class="key">Venue</span><span class="val">${event.venue}</span></div>
+       <div class="modal-detail-row"><span class="key">Date</span><span class="val">${event.date}</span></div>
+       <div class="modal-detail-row"><span class="key">Tickets</span><span class="val">${count}</span></div>
+       <div class="modal-detail-row"><span class="key">Price / Ticket</span><span class="val">₹${event.price.toLocaleString()}</span></div>
+       <div class="modal-detail-row"><span class="key">Total Amount</span><span class="val" style="color:var(--accent);font-weight:700">₹${total.toLocaleString()}</span></div>
+     </div>`,
+    [
+      { label:'Confirm Booking', cls:'btn-primary', action: () => {
+          confirmBooking(user, event, count);
+          closeModal();
+      }},
+      { label:'Cancel', cls:'btn-secondary', action: closeModal }
+    ]
+  );
+}
+
+function confirmBooking(user, event, count) {
+  // Simulate synchronized deduction (Java backend handles this atomically)
+  event.available -= count;
+  const bkgId = 'BKG-' + bookingCounter++;
+  const booking = {
+    id: bkgId,
+    userId: user.id, userName: user.name,
+    eventId: event.id, eventName: event.name, venue: event.venue,
+    date: event.date, tickets: count,
+    amount: count * event.price,
+    bookedAt: new Date().toLocaleString('en-IN'),
+    status: 'CONFIRMED'
+  };
+  bookings.push(booking);
+  updateStats();
+  refreshEventSelects();
+  renderEvents();
+  showToast('success', 'Booking Confirmed!',
+    `${bkgId} — ${count} ticket(s) for ${event.name}`);
+}
+
+// ── Cancel booking ────────────────────────────────────────────────────
+function cancelBooking() {
+  const id = document.getElementById('cancel-id').value.trim();
+  if (!id) { showToast('error','Validation Error','Please enter a Booking ID.'); return; }
+
+  const booking = bookings.find(b => b.id === id);
+  if (!booking) {
+    showToast('error','Not Found', `BookingNotFoundException: No booking with ID '${id}'.`);
+    return;
+  }
+  if (booking.status === 'CANCELLED') {
+    showToast('error','Already Cancelled', `Booking ${id} is already cancelled — InvalidUserInputException.`);
+    return;
+  }
+
+  showModal(
+    '⚠ Cancel Booking',
+    `<p>Are you sure you want to cancel this booking? <strong>${booking.tickets} seat(s)</strong> will be released back to <strong>${booking.eventName}</strong>.</p>
+     <div class="modal-detail">
+       <div class="modal-detail-row"><span class="key">Booking ID</span><span class="val">${booking.id}</span></div>
+       <div class="modal-detail-row"><span class="key">Event</span><span class="val">${booking.eventName}</span></div>
+       <div class="modal-detail-row"><span class="key">Tickets</span><span class="val">${booking.tickets}</span></div>
+       <div class="modal-detail-row"><span class="key">Amount</span><span class="val">₹${booking.amount.toLocaleString()}</span></div>
+     </div>`,
+    [
+      { label:'Yes, Cancel', cls:'btn-danger', action: () => {
+          booking.status = 'CANCELLED';
+          const ev = EVENTS.find(e => e.id === booking.eventId);
+          if (ev) { ev.available = Math.min(ev.total, ev.available + booking.tickets); }
+          document.getElementById('cancel-id').value = '';
+          refreshEventSelects();
+          renderEvents();
+          updateStats();
+          closeModal();
+          showToast('info','Booking Cancelled',`${booking.tickets} seat(s) released for ${booking.eventName}.`);
+      }},
+      { label:'Keep Booking', cls:'btn-secondary', action: closeModal }
+    ]
+  );
+}
+
+function prefillCancel() {
+  const active = bookings.filter(b => b.status === 'CONFIRMED');
+  if (!active.length) {
+    showToast('error','No Bookings','You have no confirmed bookings to cancel.');
+    return;
+  }
+  const tab = document.querySelectorAll('.tab')[3];
+  switchTab('bookings', tab);
+}
+
+// ── Render bookings ───────────────────────────────────────────────────
+function renderBookings() {
+  const filter = document.getElementById('filter-user').value;
+  const list = filter === 'ALL' ? bookings : bookings.filter(b => b.userId === filter);
+  document.getElementById('booking-count').textContent = list.length + ' booking' + (list.length !== 1 ? 's' : '');
+  const el = document.getElementById('booking-list');
+
+  if (!list.length) {
+    el.innerHTML = `<div class="empty"><div class="empty-icon">🎫</div><div>No bookings found.</div></div>`;
+    return;
+  }
+
+  el.innerHTML = `<div class="booking-list">` + list.map(b => `
+    <div class="booking-row">
+      <div>
+        <div class="bk-id">${b.id}</div>
+        <div class="bk-user">${b.bookedAt}</div>
+      </div>
+      <div>
+        <div class="bk-event">${b.eventName}</div>
+        <div class="bk-user">${b.userName} · ${b.venue}</div>
+      </div>
+      <div>
+        <div class="bk-amount">₹${b.amount.toLocaleString()} <span>/ ${b.tickets} ticket${b.tickets>1?'s':''}</span></div>
+        <div class="bk-meta">${b.date}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:.5rem">
+        <span class="badge badge-${b.status.toLowerCase()}">${b.status}</span>
+        ${b.status === 'CONFIRMED'
+          ? `<button class="btn-danger" style="padding:.3rem .75rem;font-size:.78rem"
+               onclick="prefillAndCancel('${b.id}')">Cancel</button>`
+          : ''}
+      </div>
+    </div>`).join('') + `</div>`;
+}
+
+function prefillAndCancel(id) {
+  const tab = document.querySelectorAll('.tab')[2];
+  switchTab('cancel', tab);
+  document.getElementById('cancel-id').value = id;
+}
+
+// ── Stats ─────────────────────────────────────────────────────────────
+function updateStats() {
+  document.getElementById('stat-bookings').textContent =
+    bookings.filter(b => b.status === 'CONFIRMED').length;
+}
+
+// ── Simulation ────────────────────────────────────────────────────────
+async function runSimulation() {
+  const eventId = document.getElementById('sim-event').value;
+  const threadCount = parseInt(document.getElementById('sim-threads').value);
+  const event = EVENTS.find(e => e.id === eventId);
+
+  if (!event) { showToast('error','Error','Event not found.'); return; }
+  if (isNaN(threadCount) || threadCount < 2 || threadCount > 10) {
+    showToast('error','Validation Error','Thread count must be between 2 and 10.');
+    return;
+  }
+
+  const log = document.getElementById('sim-log');
+  const stats = document.getElementById('sim-stats');
+  const progress = document.getElementById('sim-progress');
+
+  log.innerHTML = '';
+  stats.style.display = 'none';
+  progress.style.width = '0%';
+
+  const available = event.available;
+
+  appendLog('info', `[System] Starting simulation — Event: "${event.name}"`);
+  appendLog('info', `[System] Available seats: ${available} | Threads: ${threadCount} | Each requests 1 ticket`);
+  appendLog('info', `[System] CountDownLatch initialized — firing ${threadCount} threads simultaneously...`);
+  appendLog('info', `[System] ─────────────────────────────────────────────────`);
+
+  await delay(400);
+
+  let success = 0;
+  let fail = 0;
+  const threadNames = USERS.slice(0, threadCount).map((u,i) =>
+    ({user: u, name: `Thread-${i+1} (${u.id})`}));
+
+  // Shuffle to simulate non-deterministic thread scheduling
+  const shuffled = [...threadNames].sort(() => Math.random() - .5);
+
+  for (let i = 0; i < shuffled.length; i++) {
+    const {user, name} = shuffled[i];
+    await delay(80 + Math.random() * 120);
+
+    progress.style.width = ((i + 1) / threadCount * 100) + '%';
+
+    // Simulate synchronized lock — first N threads succeed
+    if (event.available > 0) {
+      event.available--;
+      success++;
+      const bkgId = 'BKG-' + bookingCounter++;
+      const booking = {
+        id: bkgId, userId: user.id, userName: user.name,
+        eventId: event.id, eventName: event.name, venue: event.venue,
+        date: event.date, tickets: 1, amount: event.price,
+        bookedAt: new Date().toLocaleString('en-IN'), status: 'CONFIRMED'
+      };
+      bookings.push(booking);
+      appendLog('success',
+        `[${name}] ✔ BOOKED — ${bkgId} | 1 ticket | Seats left: ${event.available}`);
+    } else {
+      fail++;
+      appendLog('fail',
+        `[${name}] ✖ FAILED — InsufficientTicketsException: 0 seats available`);
+    }
+  }
+
+  await delay(200);
+  appendLog('info', `[System] ─────────────────────────────────────────────────`);
+  appendLog('info', `[System] Simulation complete.`);
+  appendLog('success', `[System] ✔ Successful bookings : ${success}`);
+  appendLog('fail',    `[System] ✖ Failed (race/overbooking) : ${fail}`);
+  appendLog('info',    `[System] Remaining seats for "${event.name}": ${event.available}`);
+
+  document.getElementById('sim-total').textContent   = threadCount;
+  document.getElementById('sim-success').textContent = success;
+  document.getElementById('sim-fail').textContent    = fail;
+  stats.style.display = 'grid';
+
+  updateStats();
+  refreshEventSelects();
+  renderEvents();
+
+  showToast('success','Simulation Complete',
+    `${success} succeeded, ${fail} blocked by synchronization lock.`);
+}
+
+function appendLog(type, msg) {
+  const log = document.getElementById('sim-log');
+  const span = document.createElement('span');
+  span.className = type === 'success' ? 'log-success' :
+                   type === 'fail'    ? 'log-fail'    :
+                   type === 'warn'    ? 'log-warn'    : 'log-info';
+  span.textContent = msg;
+  log.appendChild(span);
+  log.appendChild(document.createElement('br'));
+  log.scrollTop = log.scrollHeight;
+}
+
+function clearLog() {
+  document.getElementById('sim-log').innerHTML =
+    '<span class="log-info">// Log cleared. Ready for next simulation.</span><br>';
+  document.getElementById('sim-stats').style.display = 'none';
+  document.getElementById('sim-progress').style.width = '0%';
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ── Modal ─────────────────────────────────────────────────────────────
+function showModal(title, body, buttons) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-body').innerHTML = body;
+  document.getElementById('modal-footer').innerHTML = buttons.map((b,i) =>
+    `<button class="${b.cls}" id="modal-btn-${i}">${b.label}</button>`).join('');
+  buttons.forEach((b,i) => {
+    document.getElementById('modal-btn-' + i).onclick = b.action;
+  });
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+}
+document.getElementById('modal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeModal();
+});
+
+// ── Toast ─────────────────────────────────────────────────────────────
+function showToast(type, title, msg) {
+  const icons = {success:'✅', error:'❌', info:'ℹ️'};
+  const container = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = `toast toast-${type}`;
+  t.innerHTML = `<span class="toast-icon">${icons[type]||'•'}</span>
+    <div class="toast-body"><div class="toast-title">${title}</div><div class="toast-msg">${msg}</div></div>`;
+  container.appendChild(t);
+  setTimeout(() => { t.style.opacity='0'; t.style.transition='opacity .3s'; setTimeout(()=>t.remove(),300); }, 3500);
+}
+</script>
+</body>
+</html>
